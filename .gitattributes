@@ -1,0 +1,15 @@
+# Same line endings on every computer (the pipeline runs on Linux / WSL2).
+* text=auto eol=lf
+
+# pixi.lock is generated: do not merge line by line, do not show in diffs.
+pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
+
+# The label table is raw data with a recorded SHA-256: Git must never change its bytes
+# (its original line endings are CRLF).
+metadata/masks_data.csv -text
+
+# Images are binary.
+*.png binary
+*.jpg binary
+*.keras binary
+*.h5 binary

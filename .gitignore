@@ -1,0 +1,39 @@
+# Raw data is downloaded by scripts/download_data.py (lesson 03); never committed.
+data/raw/*
+!data/raw/README.md
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/README.md
+!data/processed/.gitkeep
+
+# Everything the pipeline produces is rebuilt by code (models, masks, tables, figures).
+# Only the empty folder skeleton (.gitkeep) and the README of each folder are kept.
+results/**
+!results/
+!results/**/
+!results/**/.gitkeep
+!results/**/README.md
+
+# Small test run
+smoke-output/
+
+# Environments and workflow caches
+.pixi/
+work/
+.nextflow/
+.nextflow.log*
+pipeline_info/
+
+# Rendered report (rebuilt by `pixi run report`)
+reports/*.html
+reports/*_files/
+reports/.quarto/
+.quarto/
+/.jupyter_cache/
+
+# Python and notebooks
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.keras
+*.h5
