@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Chordee curvature from images: a reproducible segmentation and regression pipeline"
+abstract: "Nested cross-validated segmentation (U-Net and FPN with five backbones) followed by curvature regression (seven backbones) on chordee images from the AccuCurve dataset, as a Nextflow pipeline with a locked software environment."
+type: software
+authors:
+  - given-names: "Wildan"
+    family-names: "Pratama"
+    orcid: "https://orcid.org/0009-0008-6026-6050"
+repository-code: "https://github.com/WildanPratama007/chordee-curvature"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-28"
+keywords:
+  - reproducibility
+  - deep learning
+  - image segmentation
+  - regression
+  - chordee
+  - Nextflow
