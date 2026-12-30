@@ -17,9 +17,9 @@ Author: Wildan Pratama (ORCID [0009-0008-6026-6050](https://orcid.org/0009-0008-
 
 ## Publication
 
-TODO: add the reference of the manuscript this code belongs to (and its DOI once it is
-published). Until then, cite this repository (`CITATION.cff`, GitHub: "Cite this
-repository").
+The manuscript that describes this method is not yet published; its reference will be
+added here when it is. Until then, cite this repository (`CITATION.cff`, GitHub: "Cite
+this repository").
 
 ## Reproduce the results
 
@@ -144,8 +144,8 @@ Details, the pinned links and the file layout: [`metadata/`](metadata/README.md)
 
 **Data availability statement.** Images and segmentation masks: AccuCurve, GitHub,
 `mohamed-ma1707821/AccuCurve`, commit `83965da40f978253344be2621e26dbc133df44ac`
-(no license). Curvature labels, code, environment and workflow: this repository.
-TODO: add the DOI of the archived release of this repository.
+(no license). Curvature labels, code, environment and workflow: this repository. A DOI
+for an archived release of this repository will be added here after it is archived.
 
 ## Repository contents
 
