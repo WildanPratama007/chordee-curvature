@@ -48,6 +48,26 @@ system (for example `~/chordee-curvature`), not under `/mnt/c`: it is much faste
 All settings (seed, folds, backbones, epochs, how the masks are made) are in
 `config/config.yaml`. A step can be changed there without touching the code.
 
+### In a container (optional)
+
+`containers/Dockerfile` builds an image of the training environment from `pixi.lock`
+(7 GB). You need Docker (on Windows: Docker Desktop with the WSL 2 backend, running), an
+NVIDIA GPU with a recent driver, and for the GPU the `--gpus all` flag:
+
+```bash
+docker build -f containers/Dockerfile -t chordee-curvature:0.1.0 .
+docker run --rm --gpus all -v "$PWD":/work -w /work chordee-curvature:0.1.0 \
+    python scripts/download_data.py
+docker run --rm --gpus all -v "$PWD":/work -w /work chordee-curvature:0.1.0 \
+    nextflow run workflow/main.nf -params-file config/smoke.yaml -output-dir smoke-output
+```
+
+The image has the software, not the data or the results, so mount the project folder
+(`-v`) as shown. Tested on 2026-12-30 (Docker Desktop 27.0.3, RTX 3060): the image
+builds, TensorFlow sees the GPU, and the smoke run above finishes inside the container
+on a fresh clone. The full run (`config/config.yaml`, hours) was **not** repeated in the
+container.
+
 ### Resume and change one thing
 
 Nextflow remembers finished tasks (`work/`). If a run is interrupted, rerun with
