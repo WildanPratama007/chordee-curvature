@@ -1,0 +1,209 @@
+---
+title: "Chordee curvature from images: segmentation and regression"
+subtitle: "Results of the pipeline, computed from the files in `results/`"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+    code-tools: true
+execute:
+  warning: false
+jupyter: python3
+---
+
+```{python}
+#| tags: [parameters]
+# Folder with the pipeline results. Change it without editing the report:
+#   quarto render reports/curvature-report.qmd -P results_dir:smoke-output
+results_dir = "results"
+```
+
+```{python}
+#| label: setup
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import yaml
+
+results = Path(results_dir)
+tables = results / "tables"
+config = yaml.safe_load(open("config/config.yaml"))
+splits = pd.read_csv(tables / "splits.csv")
+seg = pd.read_csv(tables / "segmentation_summary.csv")
+seg_folds = pd.read_csv(tables / "segmentation_folds.csv")
+reg = pd.read_csv(tables / "regression_summary.csv")
+reg_folds = pd.read_csv(tables / "regression_folds.csv")
+pred = pd.read_csv(tables / "regression_predictions.csv")
+best = json.load(open(tables / "best_segmentation.json"))
+
+fold1 = splits[splits["fold"] == 1]
+n_test = (fold1["role"] == "test").sum()
+n_trainval = len(fold1) - n_test
+n_folds = splits["fold"].nunique()
+n_train = (fold1["role"] == "train").sum()
+n_val = (fold1["role"] == "val").sum()
+```
+
+## Question
+
+How curved is the penis, in degrees, on an image? The paper answers it in two steps:
+a segmentation model finds the shape (the mask), and a regression model reads the
+curvature from that mask. This report summarizes what the pipeline
+(`workflow/main.nf`) produced from `{python} f"{n_test + n_trainval}"` images of the
+AccuCurve dataset (see `metadata/README.md` for its source and license; seed `{python} f"{config['seed']}"`).
+
+## How the models were chosen
+
+1. An **independent test set** of `{python} f"{n_test}"` images was set aside first. It
+   is never used to train a model or to choose one.
+2. The other `{python} f"{n_trainval}"` images were cut into `{python} f"{n_folds}"` folds.
+   In every fold, `{python} f"{n_train}"` images train the model and `{python} f"{n_val}"`
+   images validate it.
+3. Every configuration (an architecture with a backbone) was trained once per fold. The
+   fold whose model has the **best validation score** is the selected model.
+   **Only the test score of that one model** is in the tables below.
+
+## Step 1: segmentation
+
+@tbl-seg ranks the configurations by validation IoU (the criterion that chooses the
+model; `select_by` in `config/config.yaml`). `selected_fold` is the fold whose model
+was chosen. The last two columns show how much the validation IoU varied over all
+`{python} f"{n_folds}"` folds of that configuration.
+
+```{python}
+#| label: tbl-seg
+#| tbl-cap: "Segmentation: the selected model of each configuration. Validation and test scores of the same model."
+seg[["arch", "backbone", "selected_fold", "val_iou", "test_iou", "test_dice", "test_accuracy",
+     "val_iou_mean_all_folds", "val_iou_std_all_folds"]].round(4)
+```
+
+The configuration that makes the masks for step 2 is **`{python} best["arch"]` with
+`{python} best["backbone"]`** (fold `{python} f"{best['fold']}"`; validation IoU
+`{python} f"{best['val_iou']:.4f}"`, test IoU `{python} f"{best['test_iou']:.4f}"`).
+
+```{python}
+#| label: fig-seg
+#| fig-cap: "Validation and test IoU of the selected model of each segmentation configuration."
+#| fig-alt: "Horizontal grouped bar chart. For each combination of architecture and backbone, one bar shows the validation IoU and one the test IoU of the selected model. Configurations are sorted with the best validation IoU at the top."
+labels = (seg["arch"] + " " + seg["backbone"]).tolist()[::-1]
+y = np.arange(len(labels))
+fig, ax = plt.subplots(figsize=(6.5, max(2.4, 0.5 * len(seg))))
+ax.barh(y + 0.2, seg["val_iou"].tolist()[::-1], height=0.38, color="#2a78d6", label="validation")
+ax.barh(y - 0.2, seg["test_iou"].tolist()[::-1], height=0.38, color="#eb6834", label="test")
+ax.set_yticks(y, labels)
+ax.set_xlabel("IoU")
+ax.grid(axis="x", alpha=0.3)
+ax.legend(frameon=False, fontsize=8)
+fig.tight_layout()
+plt.show()
+```
+
+### What the masks look like
+
+```{python}
+#| label: fig-masks
+#| fig-cap: "Three test images: the image, the ground-truth mask, and the mask made by the selected segmentation model."
+#| fig-alt: "Three rows of three small pictures. Left: the input image. Middle: the hand-made ground-truth mask in white on black. Right: the predicted mask in white on black. The predicted masks follow the shape of the ground-truth masks."
+raw = Path(config["data_dir"])
+ai = results / "masks_ai"
+test_names = sorted(fold1.loc[fold1["role"] == "test", "namafile"])
+if raw.exists() and (ai / test_names[0]).exists():
+    pick = [test_names[0], test_names[len(test_names) // 2], test_names[-1]]
+    fig, axes = plt.subplots(len(pick), 3, figsize=(6, 2 * len(pick)))
+    for row, name in zip(axes, pick):
+        img = cv2.cvtColor(cv2.imread(str(raw / "images" / name)), cv2.COLOR_BGR2RGB)
+        gt = cv2.imread(str(raw / "masks" / name), cv2.IMREAD_GRAYSCALE)
+        pr = cv2.imread(str(ai / name), cv2.IMREAD_GRAYSCALE)
+        for ax, im, title in zip(row, (img, gt, pr), ("image", "ground truth", "predicted")):
+            ax.imshow(im, cmap=None if im.ndim == 3 else "gray")
+            ax.set_title(title, fontsize=8)
+            ax.axis("off")
+    fig.tight_layout()
+    plt.show()
+else:
+    print("Raw data or masks not found: run `pixi run download` and the pipeline first.")
+```
+
+## Step 2: curvature regression
+
+The regression sees only the predicted masks (`results/masks_ai/`), never the
+hand-made ones. The error is the mean absolute error (MAE) in degrees. As in step 1, the
+model of each backbone is the fold with the lowest validation MAE, and the test MAE of
+that model is reported (@tbl-reg).
+
+```{python}
+#| label: tbl-reg
+#| tbl-cap: "Regression: the selected model of each backbone, in degrees (lower is better), sorted by test MAE."
+reg.round(3)
+```
+
+```{python}
+#| label: fig-reg
+#| fig-cap: "Predicted against true curvature on the independent test images, for the backbone with the lowest test MAE. The dashed line is perfect agreement."
+#| fig-alt: "Scatter plot of predicted curvature in degrees against true curvature in degrees. Points are grouped in vertical columns because there are only a few distinct true values. A dashed diagonal line marks perfect prediction."
+top = reg.iloc[0]["backbone"]
+part = pred[pred["backbone"] == top]
+fig, ax = plt.subplots(figsize=(4.8, 4.4))
+ax.scatter(part["anotasi"], part["predicted"], s=14, alpha=0.6, color="#eb6834")
+lim = [0, max(part["anotasi"].max(), part["predicted"].max()) * 1.05]
+ax.plot(lim, lim, "--", color="grey")
+ax.set_xlabel("True curvature (degrees)")
+ax.set_ylabel("Predicted curvature (degrees)")
+ax.set_title(f"{top}: test MAE {reg.iloc[0]['test_mae']:.2f}", fontsize=9)
+ax.grid(alpha=0.3)
+fig.tight_layout()
+plt.show()
+```
+
+The backbone with the lowest test MAE is **`{python} top`**
+(`{python} f"{reg.iloc[0]['test_mae']:.2f}"` degrees).
+
+## A caution about these numbers
+
+The images are variants of a few base subjects, and the label of a subject does not
+change between variants. The test images are chosen at random (as in the paper), so a
+test image usually has siblings of the same subject among the training images. @tbl-leak
+counts this.
+
+```{python}
+#| label: tbl-leak
+#| tbl-cap: "Share of the independent test images whose base subject also appears among the images used for training."
+subject = lambda s: s.str.split("_").str[0]
+test = fold1[fold1["role"] == "test"]
+rows = []
+for fold, part in splits.groupby("fold"):
+    train_subjects = set(subject(part.loc[part["role"] == "train", "namafile"]))
+    rows.append({"fold": fold, "test images": len(test),
+                 "subjects in test": subject(test["namafile"]).nunique(),
+                 "% with the subject in train": round(100 * subject(test["namafile"]).isin(train_subjects).mean(), 1)})
+pd.DataFrame(rows)
+```
+
+When this share is close to 100 %, the test error measures how well the model
+recognizes subjects it has already seen, not how it would do on a new person. The
+numbers above are reproducible, but they should not be read as performance on new
+subjects. Splitting by subject would answer that question; it is listed in
+`docs/decisions.md` as an open choice.
+
+## Provenance
+
+```{python}
+#| label: versions
+tf_versions = sorted(set(seg_folds["tensorflow"]) | set(reg_folds["tensorflow"]))
+print(f"Python {sys.version.split()[0]}, pandas {pd.__version__}, matplotlib {matplotlib.__version__}, OpenCV {cv2.__version__}")
+print(f"TensorFlow used for training: {', '.join(tf_versions)}")
+print(f"Seed {config['seed']}; deterministic GPU kernels: {sorted(set(seg_folds['deterministic']))}")
+print(f"Models trained: {len(seg_folds)} segmentation, {len(reg_folds)} regression; results folder: {results}")
+print(f"Training time: segmentation {seg_folds['train_seconds'].sum() / 3600:.1f} h, regression {reg_folds['train_seconds'].sum() / 3600:.1f} h (sum over all models)")
+```
+
+The exact version of every package is in `pixi.lock`. How long each task took is in
+`pipeline_info/report.html`, written by Nextflow.
