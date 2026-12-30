@@ -1,0 +1,13 @@
+.git
+.pixi
+work
+.nextflow*
+pipeline_info
+results
+smoke-output
+dist
+data/raw
+data/processed
+reports/*.html
+reports/*_files
+**/__pycache__
