@@ -1,0 +1,54 @@
+[workspace]
+name = "chordee-curvature"
+version = "0.1.0"
+description = "Chordee curvature (degrees) from images: segmentation followed by regression, reproducible with Nextflow"
+channels = ["conda-forge", "bioconda"]
+# TensorFlow with GPU support is only built for Linux (on Windows use WSL2).
+platforms = ["linux-64"]
+
+# default environment: light, enough for data checks, linting and CI.
+[dependencies]
+python = "3.10.*"
+# TensorFlow 2.15 needs numpy 1.x
+numpy = "<2"
+pandas = "*"
+scikit-learn = "*"
+pyyaml = "*"
+nextflow = "*"
+
+# train environment: default + TensorFlow (GPU), the report and plotting.
+[feature.train.dependencies]
+pillow = "*"
+h5py = "*"
+matplotlib = "*"
+quarto = ">=1.5"
+jupyter_core = "*"
+ipykernel = "*"
+nbformat = "*"
+nbclient = "*"
+papermill = "*"  # lets `quarto render -P name:value` change report parameters
+
+[feature.train.pypi-dependencies]
+# TF 2.15 is the last release with Keras 2, which segmentation-models needs.
+# "and-cuda" brings the CUDA and cuDNN libraries as wheels (no system CUDA install).
+tensorflow = { version = "==2.15.*", extras = ["and-cuda"] }
+segmentation-models = "==1.0.1"
+opencv-python-headless = "<4.10"
+
+[environments]
+train = ["train"]
+
+# ---- tasks in the default environment ----
+[tasks]
+download = { cmd = "python scripts/download_data.py", description = "Download the raw data and verify its checksums" }
+verify-data = { cmd = "python scripts/download_data.py --verify-only", description = "Check the raw data against metadata/checksums.sha256" }
+lint = { cmd = "nextflow lint workflow/", description = "Check the Nextflow syntax" }
+check = { cmd = "python scripts/check_setup.py", description = "Check the project settings and the sample table" }
+
+# ---- tasks in the train environment (GPU) ----
+[feature.train.tasks]
+gpu-check = { cmd = "python scripts/check_setup.py --gpu", description = "Check that TensorFlow sees the GPU and the libraries import" }
+run = { cmd = "nextflow run workflow/main.nf -params-file config/config.yaml", depends-on = ["download"], description = "Run the whole pipeline (segmentation, masks, regression)" }
+run-smoke = { cmd = "nextflow run workflow/main.nf -params-file config/smoke.yaml -output-dir smoke-output", depends-on = ["download"], description = "Tiny end-to-end run (a few minutes) to test the setup" }
+report = { cmd = "quarto render reports/curvature-report.qmd", depends-on = ["run"], description = "Render the Quarto report from the results" }
+reproduce = { depends-on = ["report"], description = "Everything: download, pipeline, report" }
