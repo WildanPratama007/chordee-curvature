@@ -1,0 +1,38 @@
+name: Reproduce
+
+# What this check can and cannot do:
+#  - It rebuilds the locked software environment on a fresh Linux machine, lints the
+#    Nextflow code, validates the settings and the citation file, and downloads the raw
+#    data from its source and verifies its checksums.
+#  - It does NOT train models: GitHub's free runners have no GPU. Training is reproduced
+#    on a GPU machine with `pixi run reproduce` (see the README).
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: prefix-dev/setup-pixi@v0.8.8
+        with:
+          pixi-version: v0.87.0
+          locked: true       # fail if pixi.lock is out of date with pixi.toml
+
+      - name: Lint the Nextflow code
+        run: pixi run lint
+
+      - name: Check the settings
+        run: pixi run check
+
+      - name: Validate CITATION.cff
+        run: pixi exec cffconvert --validate -i CITATION.cff
+
+      - name: Download and verify the raw data
+        run: pixi run download
+
+      - name: Check the data tables against the settings
+        run: pixi run check
