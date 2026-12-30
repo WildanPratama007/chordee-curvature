@@ -1,0 +1,3 @@
+name	url	md5	dest	provides
+accucurve_images	https://raw.githubusercontent.com/mohamed-ma1707821/AccuCurve/83965da40f978253344be2621e26dbc133df44ac/Dataset/images.zip	c11f6813970d7a0590388785ae1632bc	data/raw	data/raw/images/
+accucurve_masks	https://raw.githubusercontent.com/mohamed-ma1707821/AccuCurve/83965da40f978253344be2621e26dbc133df44ac/Dataset/masks.zip	a2aa4e9935d2417bd8562f5a1571f0c2	data/raw	data/raw/masks/
