@@ -1,0 +1,28 @@
+# A tiny end-to-end run to test the setup in a few minutes (not a result!).
+# pixi run run-smoke   writes to smoke-output/ and never touches results/.
+
+data_dir: data/raw
+max_images: 80
+
+seed: 2021
+deterministic: false
+
+test_fraction: 0.25
+n_folds: 2
+
+seg_archs: [unet]
+seg_backbones: [mobilenetv2]
+seg_epochs: 2
+seg_batch_size: 16
+seg_patience: 5
+
+select_by: val
+mask_threshold: 0.5
+
+reg_backbones: [mobilenetv2]
+reg_epochs: 2
+reg_batch_size: 32
+reg_patience: 10
+reg_mae_threshold: 2.0
+
+task_timeout: 20m
